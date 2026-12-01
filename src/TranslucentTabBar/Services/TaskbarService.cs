@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using TranslucentTabBar.Helpers;
 using TranslucentTabBar.Models;
 using TranslucentTabBar.NativeMethods;
@@ -169,7 +170,7 @@ public class TaskbarService : IDisposable
                         Windows.Storage.ApplicationData.Current.LocalFolder.Path, "TempState");
                     Directory.CreateDirectory(tempState);
                     destDll = Path.Combine(tempState, "ExplorerTAP.dll");
-                    if (!File.Exists(destDll) || File.GetLastWriteTimeUtc(sourceDll) > File.GetLastWriteTimeUtc(destDll))
+                    if (NeedsDllUpdate(sourceDll, destDll))
                     {
                         File.Copy(sourceDll, destDll, true);
                     }
@@ -198,7 +199,7 @@ public class TaskbarService : IDisposable
                 Directory.CreateDirectory(tempDir);
                 string destDll = Path.Combine(tempDir, "ExplorerTAP.dll");
 
-                if (!File.Exists(destDll) || File.GetLastWriteTimeUtc(sourceDll) > File.GetLastWriteTimeUtc(destDll))
+                if (NeedsDllUpdate(sourceDll, destDll))
                 {
                     try
                     {
@@ -635,6 +636,30 @@ public class TaskbarService : IDisposable
             {
                 return false;
             }
+        }
+    }
+
+    private static bool NeedsDllUpdate(string sourceDll, string destDll)
+    {
+        if (!File.Exists(destDll))
+        {
+            return true;
+        }
+
+        if (new FileInfo(sourceDll).Length != new FileInfo(destDll).Length)
+        {
+            return true;
+        }
+
+        try
+        {
+            using var srcStream = File.OpenRead(sourceDll);
+            using var dstStream = File.OpenRead(destDll);
+            return !SHA256.HashData(srcStream).AsSpan().SequenceEqual(SHA256.HashData(dstStream));
+        }
+        catch
+        {
+            return File.GetLastWriteTimeUtc(sourceDll) > File.GetLastWriteTimeUtc(destDll);
         }
     }
 
